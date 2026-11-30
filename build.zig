@@ -120,7 +120,7 @@ const dep_appliers = struct {
     }
 
     pub fn gl(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
-        const bindings = @import("zigglgen").generateBindingsModule(b, .{
+        const bindings = @import("zigglgen").generateModule(b, .{
             .api = .gl,
             .version = .@"4.1",
             .profile = .core,

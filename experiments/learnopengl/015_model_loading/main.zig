@@ -9,7 +9,7 @@ const Model = common.Model;
 
 pub fn main(init: std.process.Init) !void {
     const stbi = @import("stbi");
-    stbi.init(init.io, init.gpa);
+    try stbi.init(init.gpa);
     stbi.setFlipVerticallyOnLoad(true);
     defer stbi.deinit();
 

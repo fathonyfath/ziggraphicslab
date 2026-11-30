@@ -5,24 +5,20 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .sdl = .{
-            .url = "git+https://github.com/allyourcodebase/SDL.git#c96b7ae3985139cbe1298dd405ae1d145640ab05",
-            .hash = "sdl-1.0.3+3.4.16-i4QD0VwGqgDmmhfOmpwPL3MnU2bKAwYkLxFO3NvpBw4w",
+            .url = "git+https://github.com/allyourcodebase/SDL.git?ref=1.0.13%2B3.4.18#20fa050759715e9bb4b7c017638533183ac4bdfb",
+            .hash = "sdl-1.0.13+3.4.18-i4QD0ecRqgC2w2zi7izuce6eaiJQ-5f83rTofH6_6CHK",
         },
         .zigglgen = .{
-            .url = "git+https://github.com/castholm/zigglgen.git#38bfc858ce2182fcb9d5d1819210f97beb4a19d3",
-            .hash = "zigglgen-0.5.1-ziggliTOLwAZfmk4DG9VLmHGE2BexC4o_O5yZKW37vfl",
+            .url = "git+https://github.com/castholm/zigglgen.git#41963ef61c7bf7099123332ece8e0633ab50ee6d",
+            .hash = "zigglgen-0.6.0-ziggli7MLwAs8tDn3K7yI_GLDra1zd1tNoUidz2e2IMd",
         },
-        // Fork: upstream zig-gamedev/zmath has not merged Zig 0.17 support yet
-        // (https://github.com/zig-gamedev/zmath/pull/33). Switch back to upstream once merged.
         .zmath = .{
-            .url = "git+https://github.com/kcbanner/zmath.git#b5b0b1a0f92858a77a3aebe0f87355cb87e63345",
-            .hash = "zmath-0.11.0-dev-wjwivZotAwAQShzxY8CBI7gnKl670eS3lZJdk8BZOhVz",
+            .url = "git+https://github.com/zig-gamedev/zmath.git#43250209495cfb8a1a8d56c2977c563139c6eafe",
+            .hash = "zmath-0.11.0-dev-wjwivaAtAwA7W0_rRXAqdwjWGigw6_pxgsYtAdjUbqUj",
         },
-        // Fork: upstream zig-gamedev/zstbi has not merged Zig 0.17 support yet
-        // (https://github.com/zig-gamedev/zstbi/pull/16). Switch back to upstream once merged.
         .zstbi = .{
-            .url = "git+https://github.com/Pivok7/zstbi.git#bc96f28d341f9c7fb9cbc5dc65aa4c5cf0c8f007",
-            .hash = "zstbi-0.11.0-dev-L0Ea_3GWBwCpNHVwGU4MPR_oDd0FoQOYNrGodwvJ6Z45",
+            .url = "git+https://github.com/zig-gamedev/zstbi.git#6b9bea1fd13eb7c8299f23605b4c6b04fccd9aa7",
+            .hash = "zstbi-0.11.0-dev-L0Ea_wGXBwCvXIzUWRNZe-6FpofI_nz4uAOQ4O0Fuxko",
         },
         .zig_assimp = .{
             .url = "git+https://github.com/fathonyfath/assimp?ref=master#008c5ff0f8b9f7e8ed01d34343f8856115d9abc9",

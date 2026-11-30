@@ -60,7 +60,7 @@ const fragment_shader_source =
 ;
 
 pub fn main(init: std.process.Init) !void {
-    stbi.init(init.io, init.gpa);
+    try stbi.init(init.gpa);
     defer stbi.deinit();
 
     stbi.setFlipVerticallyOnLoad(true);
