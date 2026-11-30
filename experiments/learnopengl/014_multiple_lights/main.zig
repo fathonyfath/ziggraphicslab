@@ -1,9 +1,11 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
-const Texture = common.Texture;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
+const Texture = common_opengl.Texture;
 const Camera = common.Camera;
 const zm = common.zmath;
 
@@ -353,7 +355,7 @@ pub fn main(init: std.process.Init) !void {
 
     stbi.setFlipVerticallyOnLoad(true);
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "014 - Multiple Lights",
         .width = 800,
         .height = 600,
@@ -370,7 +372,7 @@ pub fn main(init: std.process.Init) !void {
 
     const object_shader = try Shader.create(
         vertex_shader_source,
-        common.assets.multiple_lights_fragment_shader_frag,
+        common_opengl.assets.multiple_lights_fragment_shader_frag,
         null,
     );
     defer object_shader.delete();
@@ -464,7 +466,7 @@ pub fn main(init: std.process.Init) !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         const env = environments[current_env];
 
@@ -479,7 +481,7 @@ pub fn main(init: std.process.Init) !void {
 
             const material = Material{ .diffuse = 0, .specular = 1, .shininess = 32.0 };
             material.apply(object_shader, "material");
-            camera.applyToShader(object_shader);
+            object_shader.setCamera(camera);
 
             container_texture.bind(gl.TEXTURE0);
             container_specular_texture.bind(gl.TEXTURE1);
@@ -503,7 +505,7 @@ pub fn main(init: std.process.Init) !void {
             light_shader.use();
             defer gl.UseProgram(0);
 
-            camera.applyToShader(light_shader);
+            light_shader.setCamera(camera);
 
             gl.BindVertexArray(vao[0]);
             defer gl.BindVertexArray(0);

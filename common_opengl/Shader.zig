@@ -1,5 +1,9 @@
 const std = @import("std");
-const gl = @import("gl");
+const common = @import("common");
+const gl = @import("opengl");
+
+const Camera = common.Camera;
+const zm = common.zmath;
 
 id: gl.uint,
 
@@ -49,6 +53,22 @@ pub fn setVec3(self: Self, name: [:0]const u8, value: [3]f32) void {
 
 pub fn setMat4(self: Self, name: [:0]const u8, value: *const [16]f32) void {
     gl.UniformMatrix4fv(gl.GetUniformLocation(self.id, name), 1, gl.FALSE, @ptrCast(value));
+}
+
+/// Sets the view, projection, and viewPos uniforms.
+pub fn setCamera(self: Self, camera: Camera) void {
+    const view = zm.matToArr(camera.getViewMatrix());
+    self.setMat4("view", &view);
+
+    const projection = zm.matToArr(zm.perspectiveFovRhGl(
+        camera.fov,
+        camera.aspect_ratio,
+        camera.near,
+        camera.far,
+    ));
+    self.setMat4("projection", &projection);
+
+    self.setVec3("viewPos", zm.vecToArr3(camera.position));
 }
 
 fn compileShader(shader_type: gl.@"enum", source: []const u8, diag: ?*Diagnostic) Error!gl.uint {

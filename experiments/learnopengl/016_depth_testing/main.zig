@@ -1,10 +1,12 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
 const Camera = common.Camera;
-const Shader = common.Shader;
-const Texture = common.Texture;
+const Shader = common_opengl.Shader;
+const Texture = common_opengl.Texture;
 const zm = common.zmath;
 
 // zig fmt: off
@@ -71,7 +73,7 @@ pub fn main(init: std.process.Init) !void {
     stbi.setFlipVerticallyOnLoad(true);
     defer stbi.deinit();
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "016 - Depth Testing",
         .width = 800,
         .height = 600,
@@ -84,8 +86,8 @@ pub fn main(init: std.process.Init) !void {
     defer diag.deinit();
 
     const base_shader = Shader.create(
-        common.assets.simple_vertex_shader_vert,
-        common.assets.simple_fragment_shader_frag,
+        common_opengl.assets.simple_vertex_shader_vert,
+        common_opengl.assets.simple_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Base Shader error: {s}\n", .{diag.log});
@@ -94,8 +96,8 @@ pub fn main(init: std.process.Init) !void {
     defer base_shader.delete();
 
     const depth_viz_shader = Shader.create(
-        common.assets.simple_vertex_shader_vert,
-        common.assets.depth_viz_fragment_shader_frag,
+        common_opengl.assets.simple_vertex_shader_vert,
+        common_opengl.assets.depth_viz_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Depth Viz Shader error: {s}\n", .{diag.log});
@@ -104,8 +106,8 @@ pub fn main(init: std.process.Init) !void {
     defer depth_viz_shader.delete();
 
     const depth_viz_improve_shader = Shader.create(
-        common.assets.simple_vertex_shader_vert,
-        common.assets.depth_viz_improve_fragment_shader_frag,
+        common_opengl.assets.simple_vertex_shader_vert,
+        common_opengl.assets.depth_viz_improve_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Depth Viz Improve Shader error: {s}\n", .{diag.log});
@@ -244,13 +246,13 @@ pub fn main(init: std.process.Init) !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         gl.ClearColor(0.1, 0.1, 0.1, 1.0);
         gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
         active_shader.use();
-        camera.applyToShader(active_shader);
+        active_shader.setCamera(camera);
 
         cube_texture.bind(gl.TEXTURE0);
         gl.BindVertexArray(cube_vao[0]);

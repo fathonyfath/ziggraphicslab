@@ -1,8 +1,10 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const Camera = common.Camera;
 const zm = common.zmath;
 
@@ -170,7 +172,7 @@ const material_list = [_]struct { []const u8, Material }{
 const material_map = std.StaticStringMap(Material).initComptime(&material_list);
 
 pub fn main(init: std.process.Init) !void {
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "011 - Hello Materials",
         .width = 800,
         .height = 600,
@@ -286,7 +288,7 @@ pub fn main(init: std.process.Init) !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         if (light_moving) light_time += delta_time;
 
@@ -330,7 +332,7 @@ pub fn main(init: std.process.Init) !void {
             shader.setFloat("material.shininess", mat.shininess);
 
             shader.setMat4("model", &zm.matToArr(pos));
-            camera.applyToShader(shader);
+            shader.setCamera(camera);
 
             gl.BindVertexArray(vao[0]);
             defer gl.BindVertexArray(0);
@@ -349,7 +351,7 @@ pub fn main(init: std.process.Init) !void {
 
             light_shader.setMat4("model", &zm.matToArr(model));
             light_shader.setVec3("lightColor", zm.vecToArr3(light_color));
-            camera.applyToShader(light_shader);
+            light_shader.setCamera(camera);
 
             gl.BindVertexArray(vao[0]);
             defer gl.BindVertexArray(0);

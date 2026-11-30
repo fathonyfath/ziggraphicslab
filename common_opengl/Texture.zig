@@ -1,5 +1,5 @@
 const std = @import("std");
-const gl = @import("gl");
+const gl = @import("opengl");
 const stbi = @import("stbi");
 
 id: gl.uint,

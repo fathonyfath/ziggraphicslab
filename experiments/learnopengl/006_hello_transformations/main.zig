@@ -1,8 +1,10 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const zm = common.zmath;
 const stbi = @import("stbi");
 
@@ -65,7 +67,7 @@ pub fn main(init: std.process.Init) !void {
 
     stbi.setFlipVerticallyOnLoad(true);
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "006 - Hello Transformations",
         .width = 800,
         .height = 600,

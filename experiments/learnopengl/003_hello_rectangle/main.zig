@@ -1,6 +1,8 @@
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
 
 const vertex_shader_source =
     \\#version 330 core
@@ -35,7 +37,7 @@ const indices = [_]u32{
 };
 
 pub fn main() !void {
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "003 - Hello Rectangle",
         .width = 800,
         .height = 600,

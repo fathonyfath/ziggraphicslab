@@ -1,7 +1,7 @@
 const std = @import("std");
-const gl = @import("gl");
-const Shader = @import("shader.zig");
-const TextureLoader = @import("texture.zig");
+const gl = @import("opengl");
+const Shader = @import("Shader.zig");
+const TextureLoader = @import("Texture.zig");
 const assimp_c = @import("assimp_c");
 
 const Vertex = struct {

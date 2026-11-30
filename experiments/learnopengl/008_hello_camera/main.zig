@@ -1,8 +1,10 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const Camera = common.Camera;
 const zm = common.zmath;
 const stbi = @import("stbi");
@@ -111,7 +113,7 @@ pub fn main(init: std.process.Init) !void {
 
     stbi.setFlipVerticallyOnLoad(true);
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "008 - Hello Camera",
         .width = 800,
         .height = 600,
@@ -218,7 +220,7 @@ pub fn main(init: std.process.Init) !void {
         shader.use();
         defer gl.UseProgram(0);
 
-        camera.applyToShader(shader);
+        shader.setCamera(camera);
 
         gl.ActiveTexture(gl.TEXTURE0);
         gl.BindTexture(gl.TEXTURE_2D, container_texture);

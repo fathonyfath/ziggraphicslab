@@ -1,9 +1,11 @@
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
 
 pub fn main() !void {
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "001 - Hello Window",
         .width = 800,
         .height = 600,

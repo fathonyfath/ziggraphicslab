@@ -30,5 +30,6 @@
         "build.zig.zon",
         "experiments",
         "common",
+        "common_opengl",
     },
 }

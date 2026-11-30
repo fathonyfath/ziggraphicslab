@@ -1,10 +1,12 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
 const Camera = common.Camera;
-const Shader = common.Shader;
-const Texture = common.Texture;
+const Shader = common_opengl.Shader;
+const Texture = common_opengl.Texture;
 const zm = common.zmath;
 
 // zig fmt: off
@@ -71,7 +73,7 @@ pub fn main(init: std.process.Init) !void {
     stbi.setFlipVerticallyOnLoad(true);
     defer stbi.deinit();
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "017 - Stencil Testing",
         .width = 800,
         .height = 600,
@@ -84,8 +86,8 @@ pub fn main(init: std.process.Init) !void {
     defer diag.deinit();
 
     const base_shader = Shader.create(
-        common.assets.simple_vertex_shader_vert,
-        common.assets.simple_fragment_shader_frag,
+        common_opengl.assets.simple_vertex_shader_vert,
+        common_opengl.assets.simple_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Base Shader error: {s}\n", .{diag.log});
@@ -94,8 +96,8 @@ pub fn main(init: std.process.Init) !void {
     defer base_shader.delete();
 
     const outline_shader = Shader.create(
-        common.assets.simple_vertex_shader_vert,
-        common.assets.outline_fragment_shader_frag,
+        common_opengl.assets.simple_vertex_shader_vert,
+        common_opengl.assets.outline_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Base Shader error: {s}\n", .{diag.log});
@@ -227,19 +229,19 @@ pub fn main(init: std.process.Init) !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         gl.ClearColor(0.1, 0.1, 0.1, 1.0);
         // stencil buffer: all pixels = 0
         gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
         base_shader.use();
-        camera.applyToShader(base_shader);
+        base_shader.setCamera(camera);
 
         {
             const shader = base_shader;
             shader.use();
-            camera.applyToShader(shader);
+            shader.setCamera(camera);
 
             // Draw floor
             // stencil buffer: write mask=0, floor draw changes nothing → still all 0
@@ -273,7 +275,7 @@ pub fn main(init: std.process.Init) !void {
         {
             const shader = outline_shader;
             shader.use();
-            camera.applyToShader(shader);
+            shader.setCamera(camera);
 
             // stencil buffer: write mask=0, outline draw changes nothing → stays as cubes left it
             // StencilFunc NOTEQUAL: only pixels with stencil=0 (outside cube silhouette) pass → draws the outer ring

@@ -119,14 +119,14 @@ const dep_appliers = struct {
         module.addImport("sdl_c", translate.createModule());
     }
 
-    pub fn gl(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
+    pub fn opengl(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
         const bindings = @import("zigglgen").generateModule(b, .{
             .api = .gl,
             .version = .@"4.1",
             .profile = .core,
             .extensions = &.{},
         });
-        module.addImport("gl", bindings);
+        module.addImport("opengl", bindings);
     }
 
     pub fn zstbi(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
@@ -149,7 +149,7 @@ const dep_appliers = struct {
         const lib = assimp_dep.artifact("assimp");
 
         const translate = b.addTranslateC(.{
-            .root_source_file = b.path("common/assimp_entry.h"),
+            .root_source_file = b.path("common_opengl/assimp_entry.h"),
             .target = target,
             .optimize = optimize,
         });
@@ -185,10 +185,23 @@ fn setupCommon(
         .optimize = optimize,
     });
     applyDep(b, module, "sdl", "common", target, optimize);
-    applyDep(b, module, "gl", "common", target, optimize);
     applyDep(b, module, "zmath", "common", target, optimize);
-    applyDep(b, module, "zstbi", "common", target, optimize);
-    applyDep(b, module, "assimp", "common", target, optimize);
+}
+
+fn setupCommonOpengl(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) void {
+    const module = b.addModule("common_opengl", .{
+        .root_source_file = b.path("common_opengl/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    module.addImport("common", b.modules.get("common").?);
+    applyDep(b, module, "opengl", "common_opengl", target, optimize);
+    applyDep(b, module, "zstbi", "common_opengl", target, optimize);
+    applyDep(b, module, "assimp", "common_opengl", target, optimize);
 }
 
 fn addExperiment(
@@ -204,6 +217,7 @@ fn addExperiment(
     });
 
     module.addImport("common", b.modules.get("common").?);
+    module.addImport("common_opengl", b.modules.get("common_opengl").?);
 
     if (m.dependencies) |deps| {
         inline for (deps) |d| {
@@ -229,6 +243,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     setupCommon(b, target, optimize);
+    setupCommonOpengl(b, target, optimize);
 
     inline for (experiments) |e| {
         addExperiment(b, e, target, optimize);

@@ -1,8 +1,10 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const Camera = common.Camera;
 const zm = common.zmath;
 
@@ -89,7 +91,7 @@ const fragment_light_shader_source =
 pub fn main(init: std.process.Init) !void {
     _ = init;
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "009 - Hello Colors",
         .width = 800,
         .height = 600,
@@ -209,7 +211,7 @@ pub fn main(init: std.process.Init) !void {
             shader.setVec3("lightColor", zm.vecToArr3(light_color));
 
             shader.setMat4("model", &zm.matToArr(pos));
-            camera.applyToShader(shader);
+            shader.setCamera(camera);
 
             gl.BindVertexArray(vao[0]);
             defer gl.BindVertexArray(0);
@@ -228,7 +230,7 @@ pub fn main(init: std.process.Init) !void {
             );
 
             light_shader.setMat4("model", &zm.matToArr(model));
-            camera.applyToShader(light_shader);
+            light_shader.setCamera(camera);
 
             gl.BindVertexArray(light_vao[0]);
             defer gl.BindVertexArray(0);

@@ -1,11 +1,13 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const Camera = common.Camera;
 const zm = common.zmath;
-const Model = common.Model;
+const Model = common_opengl.Model;
 
 pub fn main(init: std.process.Init) !void {
     const stbi = @import("stbi");
@@ -13,7 +15,7 @@ pub fn main(init: std.process.Init) !void {
     stbi.setFlipVerticallyOnLoad(true);
     defer stbi.deinit();
 
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "015 - Model Loading",
         .width = 800,
         .height = 600,
@@ -27,8 +29,8 @@ pub fn main(init: std.process.Init) !void {
     defer diag.deinit();
 
     const shader = Shader.create(
-        common.assets.model_vertex_shader_vert,
-        common.assets.model_fragment_shader_frag,
+        common_opengl.assets.model_vertex_shader_vert,
+        common_opengl.assets.model_fragment_shader_frag,
         &diag,
     ) catch |err| {
         if (diag.log.len > 0) std.debug.print("Shader error: {s}\n", .{diag.log});
@@ -68,13 +70,13 @@ pub fn main(init: std.process.Init) !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         gl.ClearColor(0.1, 0.1, 0.1, 1.0);
         gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
         shader.use();
-        camera.applyToShader(shader);
+        shader.setCamera(camera);
         {
             shader.setFloat("material.shininess", 128.0);
 

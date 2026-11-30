@@ -2,7 +2,6 @@ const std = @import("std");
 const math = std.math;
 const zm = @import("zmath");
 const sdl = @import("sdl.zig");
-const Shader = @import("shader.zig");
 
 pub const CameraInput = struct {
     /// Mouse movement in pixels this frame (x=right, y=down).
@@ -90,21 +89,6 @@ pub fn getViewMatrix(self: Self) zm.Mat {
     return zm.lookAtRh(self.position, self.position + self.front, self.up);
 }
 
-pub fn getProjectionMatrix(self: Self) zm.Mat {
-    return zm.perspectiveFovRhGl(self.fov, self.aspect_ratio, self.near, self.far);
-}
-
-/// Sets view, projection, and viewPos uniforms on the shader.
-pub fn applyToShader(self: Self, shader: Shader) void {
-    var view_arr = zm.matToArr(self.getViewMatrix());
-    shader.setMat4("view", &view_arr);
-
-    var proj_arr = zm.matToArr(self.getProjectionMatrix());
-    shader.setMat4("projection", &proj_arr);
-
-    shader.setVec3("viewPos", zm.vecToArr3(self.position));
-}
-
 /// Feed an SDL event into a CameraInput. Returns true if the event was consumed.
 pub fn feedEvent(input: *CameraInput, event: *const sdl.c.SDL_Event) bool {
     switch (event.type) {
@@ -129,8 +113,8 @@ pub fn feedEvent(input: *CameraInput, event: *const sdl.c.SDL_Event) bool {
 }
 
 /// Apply the current captured state to the window's relative mouse mode.
-pub fn applyCapture(self: Self, window: sdl.Window) void {
-    _ = sdl.c.SDL_SetWindowRelativeMouseMode(window.handle, self.captured);
+pub fn applyCapture(self: Self, window: *sdl.c.SDL_Window) void {
+    _ = sdl.c.SDL_SetWindowRelativeMouseMode(window, self.captured);
 }
 
 /// Read WASD/QE keyboard state into a CameraInput. Call once per frame after polling.

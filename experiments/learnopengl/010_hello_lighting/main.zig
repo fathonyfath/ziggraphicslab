@@ -1,8 +1,10 @@
 const std = @import("std");
 const common = @import("common");
+const common_opengl = @import("common_opengl");
 const sdl = common.sdl;
-const gl = common.gl;
-const Shader = common.Shader;
+const gl = common_opengl.bindings;
+const Window = common_opengl.Window;
+const Shader = common_opengl.Shader;
 const Camera = common.Camera;
 const zm = common.zmath;
 
@@ -117,7 +119,7 @@ const fragment_light_shader_source =
 ;
 
 pub fn main() !void {
-    const window = try sdl.Window.create(.{
+    const window = try Window.create(.{
         .title = "010 - Hello Lighting",
         .width = 800,
         .height = 600,
@@ -222,7 +224,7 @@ pub fn main() !void {
 
         Camera.feedKeyboard(&input);
         camera.update(input, delta_time);
-        camera.applyCapture(window);
+        camera.applyCapture(window.handle);
 
         gl.ClearColor(0.1, 0.1, 0.1, 1.0);
         gl.Clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -250,7 +252,7 @@ pub fn main() !void {
             shader.setVec3("objectColor", zm.vecToArr3(object_color));
 
             shader.setMat4("model", &zm.matToArr(pos));
-            camera.applyToShader(shader);
+            shader.setCamera(camera);
 
             gl.BindVertexArray(vao[0]);
             defer gl.BindVertexArray(0);
@@ -268,7 +270,7 @@ pub fn main() !void {
             );
 
             light_shader.setMat4("model", &zm.matToArr(model));
-            camera.applyToShader(light_shader);
+            light_shader.setCamera(camera);
 
             gl.BindVertexArray(light_vao[0]);
             defer gl.BindVertexArray(0);
