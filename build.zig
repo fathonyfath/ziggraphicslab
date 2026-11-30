@@ -10,11 +10,15 @@ comptime {
     }
 }
 
+const Api = enum { opengl, vulkan };
+
 const Module = struct {
     name: []const u8,
     main_file: []const u8,
     /// Extra external dependencies beyond common (e.g. "zstbi").
     dependencies: ?[]const []const u8 = null,
+    /// Graphics API. Selects the API-specific modules the experiment can import.
+    api: Api = .opengl,
 };
 
 const experiments = [_]Module{
@@ -99,6 +103,11 @@ const experiments = [_]Module{
         .main_file = "learnopengl/017_stencil_testing/main.zig",
         .dependencies = &.{"zstbi"},
     },
+    .{
+        .name = "how_to_vulkan",
+        .main_file = "howtovulkan/main.zig",
+        .api = .vulkan,
+    },
 };
 
 /// Each pub fn here is an external dependency applier.
@@ -117,6 +126,14 @@ const dep_appliers = struct {
 
         module.linkLibrary(lib);
         module.addImport("sdl_c", translate.createModule());
+    }
+
+    /// The bindings load Vulkan functions at runtime, so nothing links against the loader.
+    pub fn vulkan(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
+        const dep = b.dependency("vulkan_zig", .{
+            .registry = b.dependency("vulkan_headers", .{}).path("registry/vk.xml"),
+        });
+        module.addImport("vulkan", dep.module("vulkan-zig"));
     }
 
     pub fn opengl(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
@@ -217,7 +234,10 @@ fn addExperiment(
     });
 
     module.addImport("common", b.modules.get("common").?);
-    module.addImport("common_opengl", b.modules.get("common_opengl").?);
+    switch (m.api) {
+        .opengl => module.addImport("common_opengl", b.modules.get("common_opengl").?),
+        .vulkan => applyDep(b, module, "vulkan", m.name, target, optimize),
+    }
 
     if (m.dependencies) |deps| {
         inline for (deps) |d| {
@@ -235,7 +255,9 @@ fn addExperiment(
     b.getInstallStep().dependOn(install_step);
 
     const run_step = b.step(m.name ++ "-run", "Run " ++ m.name);
-    run_step.dependOn(&b.addRunArtifact(executable).step);
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    run_step.dependOn(&run.step);
 }
 
 pub fn build(b: *std.Build) void {

@@ -24,6 +24,15 @@
             .url = "git+https://github.com/fathonyfath/assimp?ref=master#008c5ff0f8b9f7e8ed01d34343f8856115d9abc9",
             .hash = "zig_assimp-5.4.0--G7jvoe0AADsmfe4X5H8iQFbUSgv4S8etBw4NIKVb1h_",
         },
+        .vulkan_headers = .{
+            .url = "git+https://github.com/KhronosGroup/Vulkan-Headers.git?ref=vulkan-sdk-1.4.363.0#6802bb4733b63ed5efd3adb308a6c885ef180ea1",
+            .hash = "N-V-__8AAGluhwIkfWs_S_i5ctSYH58cXuq_SYTNZ0nVUUlN",
+        },
+        // The vulkan-zig master branch tracks Zig master. This branch tracks Zig 0.17.
+        .vulkan_zig = .{
+            .url = "git+https://github.com/Snektron/vulkan-zig.git?ref=zig-0.17-compat#5fdcec267c5fdfdb7d3618d5db0475372b17d3d1",
+            .hash = "vulkan-0.0.0-r7Ytx_uJAwBcp9ZoGQHwEQ0OWIfSErGulcgjKI8lZRPS",
+        },
     },
     .paths = .{
         "build.zig",
