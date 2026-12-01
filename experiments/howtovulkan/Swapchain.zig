@@ -1,0 +1,106 @@
+const std = @import("std");
+const assert = std.debug.assert;
+const vk = @import("vulkan");
+const Context = @import("Context.zig");
+const Window = @import("Window.zig");
+
+gpa: std.mem.Allocator,
+handle: vk.SwapchainKHR,
+device: vk.DeviceProxy,
+extent: vk.Extent2D,
+images: []vk.Image,
+image_views: []vk.ImageView,
+
+const Self = @This();
+
+pub fn create(
+    gpa: std.mem.Allocator,
+    context: *const Context,
+    window: *const Window,
+) !Self {
+    assert(window.surface != .null);
+
+    const instance = context.instance;
+    const surface_caps = try instance.getPhysicalDeviceSurfaceCapabilitiesKHR(
+        context.physical_device,
+        window.surface,
+    );
+
+    const extent = try chooseExtent(&surface_caps, window.extent());
+
+    const image_format: vk.Format = .b8g8r8a8_srgb;
+    const swapchain_info: vk.SwapchainCreateInfoKHR = .{
+        .surface = window.surface,
+        .min_image_count = surface_caps.min_image_count,
+        .image_format = image_format,
+        .image_color_space = .srgb_nonlinear_khr,
+        .image_extent = extent,
+        .image_array_layers = 1,
+        .image_usage = .{ .color_attachment = true },
+        .image_sharing_mode = .exclusive,
+        .pre_transform = .{ .identity_khr = true },
+        .composite_alpha = .{ .opaque_khr = true },
+        .present_mode = .fifo_khr,
+        .clipped = .false,
+    };
+
+    const device = context.device;
+    const handle = try device.createSwapchainKHR(&swapchain_info, null);
+    errdefer device.destroySwapchainKHR(handle, null);
+
+    const images = try device.getSwapchainImagesAllocKHR(handle, gpa);
+    errdefer gpa.free(images);
+
+    const image_views = try gpa.alloc(vk.ImageView, images.len);
+    errdefer gpa.free(image_views);
+
+    return .{
+        .gpa = gpa,
+        .handle = handle,
+        .device = device,
+        .extent = extent,
+        .images = images,
+        .image_views = image_views,
+    };
+}
+
+pub fn destroy(self: *const Self) void {
+    assert(self.handle != .null);
+
+    self.gpa.free(self.image_views);
+    self.gpa.free(self.images);
+    self.device.destroySwapchainKHR(self.handle, null);
+}
+
+fn chooseExtent(
+    surface_caps: *const vk.SurfaceCapabilitiesKHR,
+    window_extent: vk.Extent2D,
+) !vk.Extent2D {
+    const min = surface_caps.min_image_extent;
+    const max = surface_caps.max_image_extent;
+    const unset = std.math.maxInt(u32);
+
+    var extent = surface_caps.current_extent;
+    if (extent.width == unset) {
+        extent = window_extent;
+    }
+
+    if (extent.width == 0) {
+        return error.WindowMinimized;
+    }
+    if (extent.height == 0) {
+        return error.WindowMinimized;
+    }
+
+    extent.width = std.math.clamp(extent.width, min.width, max.width);
+    extent.height = std.math.clamp(extent.height, min.height, max.height);
+
+    assert(extent.width > 0);
+    assert(extent.height > 0);
+    assert(extent.width >= min.width);
+    assert(extent.width <= max.width);
+    assert(extent.height >= min.height);
+    assert(extent.height <= max.height);
+
+    return extent;
+}
