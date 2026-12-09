@@ -11,6 +11,7 @@ const sdl_vulkan = @import("sdl_vulkan.zig");
 // Events past this stay queued for the next frame.
 const events_per_frame_max = 1024;
 const frames_in_flight = 2;
+const border_width = 8;
 
 pub fn main(init: std.process.Init) !void {
     try sdl_vulkan.init();
@@ -48,7 +49,7 @@ pub fn main(init: std.process.Init) !void {
     const window = try Window.create(context.instance);
     defer window.destroy();
 
-    const swapchain = try Swapchain.create(init.gpa, &context, &window);
+    var swapchain = try Swapchain.create(init.gpa, &context, &window, .null);
     defer swapchain.destroy();
 
     const device = context.device;
@@ -70,6 +71,7 @@ pub fn main(init: std.process.Init) !void {
     var event: c.SDL_Event = undefined;
     var running = true;
     var frame_index: usize = 0;
+    var update_swapchain = false;
 
     // Runs until the user quits.
     while (running) {
@@ -79,6 +81,9 @@ pub fn main(init: std.process.Init) !void {
             }
             switch (event.type) {
                 c.SDL_EVENT_QUIT => running = false,
+                c.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED => {
+                    update_swapchain = true;
+                },
                 c.SDL_EVENT_KEY_DOWN => {
                     if (event.key.scancode == c.SDL_SCANCODE_ESCAPE) {
                         running = false;
@@ -86,6 +91,19 @@ pub fn main(init: std.process.Init) !void {
                 },
                 else => {},
             }
+        }
+
+        if (update_swapchain) {
+            try device.deviceWaitIdle();
+            swapchain.recreate(&context, &window) catch |err| switch (err) {
+                error.WindowMinimized => {
+                    // Nothing to draw into. Sleep until the next event.
+                    _ = c.SDL_WaitEvent(null);
+                    continue;
+                },
+                else => |e| return e,
+            };
+            update_swapchain = false;
         }
 
         const frame = &frames[frame_index];
@@ -96,15 +114,26 @@ pub fn main(init: std.process.Init) !void {
             .true,
             std.math.maxInt(u64),
         );
-        try device.resetFences(&.{frame.fence});
-
-        const acquired = try device.acquireNextImageKHR(
+        // Reset only after acquiring, so a skipped frame leaves the fence
+        // signaled and the next wait on it returns.
+        const acquired = device.acquireNextImageKHR(
             swapchain.handle,
             std.math.maxInt(u64),
             frame.image_acquired,
             .null,
-        );
+        ) catch |err| switch (err) {
+            error.OutOfDateKHR => {
+                update_swapchain = true;
+                continue;
+            },
+            else => |e| return e,
+        };
+        if (acquired.result == .suboptimal_khr) {
+            update_swapchain = true;
+        }
         const image_index = acquired.image_index;
+
+        try device.resetFences(&.{frame.fence});
 
         try recordFrame(device, frame.command_buffer, &swapchain, image_index);
 
@@ -134,13 +163,21 @@ pub fn main(init: std.process.Init) !void {
             .p_signal_semaphore_infos = @ptrCast(&signal_info),
         }}, frame.fence);
 
-        _ = try device.queuePresentKHR(context.queue, &.{
+        const present_info: vk.PresentInfoKHR = .{
             .wait_semaphore_count = 1,
             .p_wait_semaphores = @ptrCast(render_complete),
             .swapchain_count = 1,
             .p_swapchains = @ptrCast(&swapchain.handle),
             .p_image_indices = @ptrCast(&image_index),
-        });
+        };
+        if (device.queuePresentKHR(context.queue, &present_info)) |result| {
+            if (result == .suboptimal_khr) {
+                update_swapchain = true;
+            }
+        } else |err| switch (err) {
+            error.OutOfDateKHR => update_swapchain = true,
+            else => return err,
+        }
     }
 }
 
@@ -235,6 +272,7 @@ fn recordFrame(
         .p_color_attachments = @ptrCast(&color_attachment),
         .p_depth_attachment = &depth_attachment,
     });
+    drawBorder(device, cb, swapchain.extent);
     // Draw calls go here.
     device.cmdEndRendering(cb);
 
@@ -262,4 +300,55 @@ fn recordFrame(
     });
 
     try device.endCommandBuffer(cb);
+}
+
+/// Clears four strips along the edges of the color attachment. Must be
+/// called inside rendering. Skips windows too small to hold the border.
+fn drawBorder(
+    device: vk.DeviceProxy,
+    cb: vk.CommandBuffer,
+    extent: vk.Extent2D,
+) void {
+    const w = extent.width;
+    const h = extent.height;
+    const t: u32 = border_width;
+    if (w <= 2 * t) {
+        return;
+    }
+    if (h <= 2 * t) {
+        return;
+    }
+
+    const right: i32 = @intCast(w - t);
+    const bottom: i32 = @intCast(h - t);
+    const side = h - 2 * t;
+    const strips = [_]vk.Rect2D{
+        rect(0, 0, w, t),
+        rect(0, bottom, w, t),
+        rect(0, border_width, t, side),
+        rect(right, border_width, t, side),
+    };
+
+    var clear_rects: [strips.len]vk.ClearRect = undefined;
+    for (strips, &clear_rects) |strip, *clear_rect| {
+        clear_rect.* = .{
+            .rect = strip,
+            .base_array_layer = 0,
+            .layer_count = 1,
+        };
+    }
+
+    const orange = [4]f32{ 1.0, 0.55, 0.1, 1.0 };
+    device.cmdClearAttachments(cb, &.{.{
+        .aspect_mask = .{ .color = true },
+        .color_attachment = 0,
+        .clear_value = .{ .color = .{ .float_32 = orange } },
+    }}, &clear_rects);
+}
+
+fn rect(x: i32, y: i32, width: u32, height: u32) vk.Rect2D {
+    return .{
+        .offset = .{ .x = x, .y = y },
+        .extent = .{ .width = width, .height = height },
+    };
 }

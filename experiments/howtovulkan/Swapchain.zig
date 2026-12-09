@@ -17,10 +17,12 @@ render_complete: []vk.Semaphore,
 
 const Self = @This();
 
+/// Pass the swapchain being replaced as `old_swapchain`, or `.null`.
 pub fn create(
     gpa: std.mem.Allocator,
     context: *const Context,
     window: *const Window,
+    old_swapchain: vk.SwapchainKHR,
 ) !Self {
     assert(window.surface != .null);
 
@@ -46,6 +48,7 @@ pub fn create(
         .composite_alpha = .{ .opaque_khr = true },
         .present_mode = .fifo_khr,
         .clipped = .false,
+        .old_swapchain = old_swapchain,
     };
 
     const device = context.device;
@@ -102,6 +105,18 @@ pub fn create(
         .depth = depth,
         .render_complete = render_complete,
     };
+}
+
+/// Replaces this swapchain with one at the window's current size. The GPU
+/// must be idle. On error the old swapchain is kept.
+pub fn recreate(
+    self: *Self,
+    context: *const Context,
+    window: *const Window,
+) !void {
+    const new = try create(self.gpa, context, window, self.handle);
+    self.destroy();
+    self.* = new;
 }
 
 pub fn destroy(self: *const Self) void {
