@@ -1,6 +1,7 @@
 const std = @import("std");
 const common = @import("common");
 const c = common.sdl.c;
+const vk = @import("vulkan");
 const Context = @import("Context.zig");
 const Frame = @import("Frame.zig");
 const Swapchain = @import("Swapchain.zig");
@@ -50,6 +51,8 @@ pub fn main(init: std.process.Init) !void {
     const swapchain = try Swapchain.create(init.gpa, &context, &window);
     defer swapchain.destroy();
 
+    const device = context.device;
+
     var frames: [frames_in_flight]Frame = undefined;
     var frames_created: usize = 0;
     defer for (frames[0..frames_created]) |*frame| {
@@ -59,11 +62,14 @@ pub fn main(init: std.process.Init) !void {
         frame.* = try Frame.create(&context);
         frames_created += 1;
     }
+    // Runs before the cleanup above, so the GPU is done with everything.
+    defer device.deviceWaitIdle() catch {};
 
-    // Done through https://howtovulkan.com/#command-buffers
+    // Done through https://howtovulkan.com/#present-image, clearing only.
 
     var event: c.SDL_Event = undefined;
     var running = true;
+    var frame_index: usize = 0;
 
     // Runs until the user quits.
     while (running) {
@@ -82,7 +88,178 @@ pub fn main(init: std.process.Init) !void {
             }
         }
 
-        // Nothing is presented, so nothing else paces the loop.
-        c.SDL_Delay(16);
+        const frame = &frames[frame_index];
+        frame_index = (frame_index + 1) % frames_in_flight;
+
+        _ = try device.waitForFences(
+            &.{frame.fence},
+            .true,
+            std.math.maxInt(u64),
+        );
+        try device.resetFences(&.{frame.fence});
+
+        const acquired = try device.acquireNextImageKHR(
+            swapchain.handle,
+            std.math.maxInt(u64),
+            frame.image_acquired,
+            .null,
+        );
+        const image_index = acquired.image_index;
+
+        try recordFrame(device, frame.command_buffer, &swapchain, image_index);
+
+        const wait_info: vk.SemaphoreSubmitInfo = .{
+            .semaphore = frame.image_acquired,
+            .value = 0,
+            .stage_mask = .{ .color_attachment_output = true },
+            .device_index = 0,
+        };
+        const render_complete = &swapchain.render_complete[image_index];
+        const signal_info: vk.SemaphoreSubmitInfo = .{
+            .semaphore = render_complete.*,
+            .value = 0,
+            .stage_mask = .{ .color_attachment_output = true },
+            .device_index = 0,
+        };
+        const command_buffer_info: vk.CommandBufferSubmitInfo = .{
+            .command_buffer = frame.command_buffer,
+            .device_mask = 0,
+        };
+        try device.queueSubmit2(context.queue, &.{.{
+            .wait_semaphore_info_count = 1,
+            .p_wait_semaphore_infos = @ptrCast(&wait_info),
+            .command_buffer_info_count = 1,
+            .p_command_buffer_infos = @ptrCast(&command_buffer_info),
+            .signal_semaphore_info_count = 1,
+            .p_signal_semaphore_infos = @ptrCast(&signal_info),
+        }}, frame.fence);
+
+        _ = try device.queuePresentKHR(context.queue, &.{
+            .wait_semaphore_count = 1,
+            .p_wait_semaphores = @ptrCast(render_complete),
+            .swapchain_count = 1,
+            .p_swapchains = @ptrCast(&swapchain.handle),
+            .p_image_indices = @ptrCast(&image_index),
+        });
     }
+}
+
+/// Clears the acquired swapchain image and the depth image, and leaves the
+/// swapchain image ready to present.
+fn recordFrame(
+    device: vk.DeviceProxy,
+    cb: vk.CommandBuffer,
+    swapchain: *const Swapchain,
+    image_index: u32,
+) !void {
+    const image = swapchain.images[image_index];
+    const view = swapchain.image_views[image_index];
+
+    try device.resetCommandBuffer(cb, .{});
+    try device.beginCommandBuffer(cb, &.{
+        .flags = .{ .one_time_submit = true },
+    });
+
+    const to_attachment = [_]vk.ImageMemoryBarrier2{
+        .{
+            .src_stage_mask = .{ .color_attachment_output = true },
+            .src_access_mask = .{},
+            .dst_stage_mask = .{ .color_attachment_output = true },
+            .dst_access_mask = .{
+                .color_attachment_read = true,
+                .color_attachment_write = true,
+            },
+            .old_layout = .undefined,
+            .new_layout = .attachment_optimal,
+            .src_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+            .dst_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+            .image = image,
+            .subresource_range = .{
+                .aspect_mask = .{ .color = true },
+                .base_mip_level = 0,
+                .level_count = 1,
+                .base_array_layer = 0,
+                .layer_count = 1,
+            },
+        },
+        .{
+            .src_stage_mask = .{ .late_fragment_tests = true },
+            .src_access_mask = .{ .depth_stencil_attachment_write = true },
+            .dst_stage_mask = .{ .early_fragment_tests = true },
+            .dst_access_mask = .{ .depth_stencil_attachment_write = true },
+            .old_layout = .undefined,
+            .new_layout = .attachment_optimal,
+            .src_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+            .dst_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+            .image = swapchain.depth.image,
+            .subresource_range = .{
+                .aspect_mask = .{ .depth = true, .stencil = true },
+                .base_mip_level = 0,
+                .level_count = 1,
+                .base_array_layer = 0,
+                .layer_count = 1,
+            },
+        },
+    };
+    device.cmdPipelineBarrier2(cb, &.{
+        .image_memory_barrier_count = to_attachment.len,
+        .p_image_memory_barriers = &to_attachment,
+    });
+
+    const color_attachment: vk.RenderingAttachmentInfo = .{
+        .image_view = view,
+        .image_layout = .attachment_optimal,
+        .resolve_mode = .{},
+        .resolve_image_layout = .undefined,
+        .load_op = .clear,
+        .store_op = .store,
+        .clear_value = .{ .color = .{ .float_32 = .{ 0.1, 0.2, 0.3, 1.0 } } },
+    };
+    const depth_attachment: vk.RenderingAttachmentInfo = .{
+        .image_view = swapchain.depth.view,
+        .image_layout = .attachment_optimal,
+        .resolve_mode = .{},
+        .resolve_image_layout = .undefined,
+        .load_op = .clear,
+        .store_op = .dont_care,
+        .clear_value = .{ .depth_stencil = .{ .depth = 1.0, .stencil = 0 } },
+    };
+    device.cmdBeginRendering(cb, &.{
+        .render_area = .{
+            .offset = .{ .x = 0, .y = 0 },
+            .extent = swapchain.extent,
+        },
+        .layer_count = 1,
+        .view_mask = 0,
+        .color_attachment_count = 1,
+        .p_color_attachments = @ptrCast(&color_attachment),
+        .p_depth_attachment = &depth_attachment,
+    });
+    // Draw calls go here.
+    device.cmdEndRendering(cb);
+
+    const to_present = [_]vk.ImageMemoryBarrier2{.{
+        .src_stage_mask = .{ .color_attachment_output = true },
+        .src_access_mask = .{ .color_attachment_write = true },
+        .dst_stage_mask = .{ .color_attachment_output = true },
+        .dst_access_mask = .{},
+        .old_layout = .attachment_optimal,
+        .new_layout = .present_src_khr,
+        .src_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+        .dst_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+        .image = image,
+        .subresource_range = .{
+            .aspect_mask = .{ .color = true },
+            .base_mip_level = 0,
+            .level_count = 1,
+            .base_array_layer = 0,
+            .layer_count = 1,
+        },
+    }};
+    device.cmdPipelineBarrier2(cb, &.{
+        .image_memory_barrier_count = to_present.len,
+        .p_image_memory_barriers = &to_present,
+    });
+
+    try device.endCommandBuffer(cb);
 }
