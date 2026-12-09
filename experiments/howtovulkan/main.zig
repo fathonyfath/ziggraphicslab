@@ -48,7 +48,7 @@ pub fn main(init: std.process.Init) !void {
     const swapchain = try Swapchain.create(init.gpa, &context, &window);
     defer swapchain.destroy();
 
-    // Done through https://howtovulkan.com/#swapchain
+    // Done through https://howtovulkan.com/#depth-attachment
 
     var event: c.SDL_Event = undefined;
     var running = true;

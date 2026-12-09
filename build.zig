@@ -129,11 +129,18 @@ const dep_appliers = struct {
     }
 
     /// The bindings load Vulkan functions at runtime, so nothing links against the loader.
-    pub fn vulkan(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
+    pub fn vulkan(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
         const dep = b.dependency("vulkan_zig", .{
             .registry = b.dependency("vulkan_headers", .{}).path("registry/vk.xml"),
         });
-        module.addImport("vulkan", dep.module("vulkan-zig"));
+        const vulkan_module = dep.module("vulkan-zig");
+        module.addImport("vulkan", vulkan_module);
+
+        const vma_dep = b.dependency("vma_zig", .{ .target = target, .optimize = optimize });
+        const vma_module = vma_dep.module("vma-zig");
+        // Share our bindings so that vk types match on both sides.
+        vma_module.addImport("vulkan", vulkan_module);
+        module.addImport("vma", vma_module);
     }
 
     pub fn opengl(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {

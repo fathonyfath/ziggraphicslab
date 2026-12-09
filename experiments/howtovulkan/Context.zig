@@ -1,14 +1,17 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const vk = @import("vulkan");
+const vma = @import("vma");
 
 vki: vk.InstanceWrapper,
 instance: vk.InstanceProxy,
 physical_device: vk.PhysicalDevice,
 queue_family: u32,
+depth_format: vk.Format,
 vkd: vk.DeviceWrapper,
 device: vk.DeviceProxy,
 queue: vk.Queue,
+memory_allocator: vma.Allocator,
 
 const Self = @This();
 
@@ -46,10 +49,24 @@ pub fn init(
 
     self.physical_device = try self.pickPhysicalDevice(gpa, device_index);
     self.queue_family = try self.findGraphicsQueueFamily(gpa);
+    self.depth_format = try self.pickDepthFormat();
     try self.createDevice();
+    errdefer self.device.destroyDevice(null);
+
+    self.memory_allocator = try vma.createAllocator(&.{
+        .instance = self.instance.handle,
+        .physical_device = self.physical_device,
+        .device = self.device.handle,
+        .vulkan_api_version = api_version,
+        .p_vulkan_functions = &.{
+            .vk_get_instance_proc_addr = get_instance_proc_addr,
+            .vk_get_device_proc_addr = self.vki.dispatch.vkGetDeviceProcAddr,
+        },
+    });
 }
 
 pub fn deinit(self: *Self) void {
+    self.memory_allocator.destroyAllocator();
     self.device.destroyDevice(null);
     self.instance.destroyInstance(null);
     self.* = undefined;
@@ -151,4 +168,21 @@ fn createDevice(self: *Self) !void {
     );
     self.device = vk.DeviceProxy.init(handle, &self.vkd);
     self.queue = self.device.getDeviceQueue(self.queue_family, 0);
+}
+
+fn pickDepthFormat(self: *const Self) !vk.Format {
+    const candidates = [_]vk.Format{ .d32_sfloat_s8_uint, .d24_unorm_s8_uint };
+    for (candidates) |format| {
+        var properties: vk.FormatProperties2 = .{ .format_properties = .{} };
+        self.instance.getPhysicalDeviceFormatProperties2(
+            self.physical_device,
+            format,
+            &properties,
+        );
+        const features = properties.format_properties.optimal_tiling_features;
+        if (features.depth_stencil_attachment) {
+            return format;
+        }
+    }
+    return error.NoDepthFormat;
 }

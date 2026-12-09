@@ -2,6 +2,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const vk = @import("vulkan");
 const Context = @import("Context.zig");
+const GpuImage = @import("GpuImage.zig");
 const Window = @import("Window.zig");
 
 gpa: std.mem.Allocator,
@@ -10,6 +11,7 @@ device: vk.DeviceProxy,
 extent: vk.Extent2D,
 images: []vk.Image,
 image_views: []vk.ImageView,
+depth: GpuImage,
 
 const Self = @This();
 
@@ -54,6 +56,14 @@ pub fn create(
     const image_views = try gpa.alloc(vk.ImageView, images.len);
     errdefer gpa.free(image_views);
 
+    const depth = try GpuImage.create(context, .{
+        .format = context.depth_format,
+        .extent = extent,
+        .usage = .{ .depth_stencil_attachment = true },
+        .aspect = .{ .depth = true },
+    });
+    errdefer depth.destroy();
+
     return .{
         .gpa = gpa,
         .handle = handle,
@@ -61,12 +71,14 @@ pub fn create(
         .extent = extent,
         .images = images,
         .image_views = image_views,
+        .depth = depth,
     };
 }
 
 pub fn destroy(self: *const Self) void {
     assert(self.handle != .null);
 
+    self.depth.destroy();
     self.gpa.free(self.image_views);
     self.gpa.free(self.images);
     self.device.destroySwapchainKHR(self.handle, null);
