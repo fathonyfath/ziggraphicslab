@@ -2,12 +2,14 @@ const std = @import("std");
 const common = @import("common");
 const c = common.sdl.c;
 const Context = @import("Context.zig");
+const Frame = @import("Frame.zig");
 const Swapchain = @import("Swapchain.zig");
 const Window = @import("Window.zig");
 const sdl_vulkan = @import("sdl_vulkan.zig");
 
 // Events past this stay queued for the next frame.
 const events_per_frame_max = 1024;
+const frames_in_flight = 2;
 
 pub fn main(init: std.process.Init) !void {
     try sdl_vulkan.init();
@@ -48,7 +50,17 @@ pub fn main(init: std.process.Init) !void {
     const swapchain = try Swapchain.create(init.gpa, &context, &window);
     defer swapchain.destroy();
 
-    // Done through https://howtovulkan.com/#depth-attachment
+    var frames: [frames_in_flight]Frame = undefined;
+    var frames_created: usize = 0;
+    defer for (frames[0..frames_created]) |*frame| {
+        frame.destroy();
+    };
+    for (&frames) |*frame| {
+        frame.* = try Frame.create(&context);
+        frames_created += 1;
+    }
+
+    // Done through https://howtovulkan.com/#command-buffers
 
     var event: c.SDL_Event = undefined;
     var running = true;

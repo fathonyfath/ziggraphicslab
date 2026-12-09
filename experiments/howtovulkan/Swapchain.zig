@@ -13,6 +13,7 @@ extent: vk.Extent2D,
 images: []vk.Image,
 image_views: []vk.ImageView,
 depth: GpuImage,
+render_complete: []vk.Semaphore,
 
 const Self = @This();
 
@@ -79,6 +80,18 @@ pub fn create(
     });
     errdefer depth.destroy();
 
+    const render_complete = try gpa.alloc(vk.Semaphore, images.len);
+    errdefer gpa.free(render_complete);
+
+    var semaphores_created: usize = 0;
+    errdefer for (render_complete[0..semaphores_created]) |semaphore| {
+        device.destroySemaphore(semaphore, null);
+    };
+    for (render_complete) |*semaphore| {
+        semaphore.* = try device.createSemaphore(&.{}, null);
+        semaphores_created += 1;
+    }
+
     return .{
         .gpa = gpa,
         .handle = handle,
@@ -87,18 +100,27 @@ pub fn create(
         .images = images,
         .image_views = image_views,
         .depth = depth,
+        .render_complete = render_complete,
     };
 }
 
 pub fn destroy(self: *const Self) void {
     assert(self.handle != .null);
 
+    for (self.render_complete) |semaphone| {
+        self.device.destroySemaphore(semaphone, null);
+    }
+    self.gpa.free(self.render_complete);
+
     self.depth.destroy();
+
     for (self.image_views) |view| {
         self.device.destroyImageView(view, null);
     }
     self.gpa.free(self.image_views);
+
     self.gpa.free(self.images);
+
     self.device.destroySwapchainKHR(self.handle, null);
 }
 

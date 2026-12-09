@@ -12,6 +12,7 @@ vkd: vk.DeviceWrapper,
 device: vk.DeviceProxy,
 queue: vk.Queue,
 memory_allocator: vma.Allocator,
+command_pool: vk.CommandPool,
 
 const Self = @This();
 
@@ -63,9 +64,16 @@ pub fn init(
             .vk_get_device_proc_addr = self.vki.dispatch.vkGetDeviceProcAddr,
         },
     });
+    errdefer self.memory_allocator.destroyAllocator();
+
+    self.command_pool = try self.device.createCommandPool(&.{
+        .flags = .{ .reset_command_buffer = true },
+        .queue_family_index = self.queue_family,
+    }, null);
 }
 
 pub fn deinit(self: *Self) void {
+    self.device.destroyCommandPool(self.command_pool, null);
     self.memory_allocator.destroyAllocator();
     self.device.destroyDevice(null);
     self.instance.destroyInstance(null);
