@@ -3,6 +3,7 @@ const assert = std.debug.assert;
 const vk = @import("vulkan");
 const vma = @import("vma");
 const Context = @import("Context.zig");
+const image_view = @import("image_view.zig");
 
 image: vk.Image,
 allocation: vma.Allocation,
@@ -48,26 +49,13 @@ pub fn create(context: *const Context, options: Options) !Self {
     }, null);
     errdefer created.destroy(memory_allocator);
 
-    const view_info: vk.ImageViewCreateInfo = .{
-        .image = created.image,
-        .view_type = .@"2d",
-        .format = options.format,
-        .components = .{
-            .r = .identity,
-            .g = .identity,
-            .b = .identity,
-            .a = .identity,
-        },
-        .subresource_range = .{
-            .aspect_mask = options.aspect,
-            .base_mip_level = 0,
-            .level_count = 1,
-            .base_array_layer = 0,
-            .layer_count = 1,
-        },
-    };
     const device = context.device;
-    const view = try device.createImageView(&view_info, null);
+    const view = try image_view.create(
+        device,
+        created.image,
+        options.format,
+        options.aspect,
+    );
 
     return .{
         .image = created.image,
