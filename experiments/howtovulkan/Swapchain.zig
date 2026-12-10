@@ -123,8 +123,8 @@ pub fn recreate(
 pub fn destroy(self: *const Self) void {
     assert(self.handle != .null);
 
-    for (self.render_complete) |semaphone| {
-        self.device.destroySemaphore(semaphone, null);
+    for (self.render_complete) |semaphore| {
+        self.device.destroySemaphore(semaphore, null);
     }
     self.gpa.free(self.render_complete);
 
