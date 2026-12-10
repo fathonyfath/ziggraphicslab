@@ -1,0 +1,17 @@
+.{
+    .name = .ktx,
+    .version = "4.4.2",
+    .fingerprint = 0xae4eb82f30ebfc8b,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ktx_software = .{
+            .url = "https://github.com/KhronosGroup/KTX-Software/archive/refs/tags/v4.4.2.tar.gz",
+            .hash = "N-V-__8AAJtC_BFMwezAQoOa0y0jCnyHFowYsMjQaKmqI0q6",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "ktx_entry.h",
+    },
+}

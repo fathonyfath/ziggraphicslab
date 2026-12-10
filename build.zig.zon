@@ -33,6 +33,9 @@
             .url = "git+https://github.com/Snektron/vulkan-zig.git?ref=zig-0.17-compat#5fdcec267c5fdfdb7d3618d5db0475372b17d3d1",
             .hash = "vulkan-0.0.0-r7Ytx_uJAwBcp9ZoGQHwEQ0OWIfSErGulcgjKI8lZRPS",
         },
+        .ktx = .{
+            .path = "vendor/ktx",
+        },
         .vma_zig = .{
             .url = "git+https://codeberg.org/Barion/vma-zig.git#bf73373975d69eeba5f6daae3b63b83aad5cd6e2",
             .hash = "vma_zig-0.1.1-iaBGCQi3AwAias38RODyEYQSXi6uHkkNp2YBQ2hLSf6B",
@@ -44,5 +47,6 @@
         "experiments",
         "common",
         "common_opengl",
+        "vendor",
     },
 }

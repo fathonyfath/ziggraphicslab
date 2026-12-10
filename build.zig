@@ -107,6 +107,7 @@ const experiments = [_]Module{
         .name = "how_to_vulkan",
         .main_file = "howtovulkan/main.zig",
         .api = .vulkan,
+        .dependencies = &.{"ktx"},
     },
 };
 
@@ -161,6 +162,12 @@ const dep_appliers = struct {
     pub fn zmath(b: *std.Build, module: *std.Build.Module, _: std.Build.ResolvedTarget, _: std.lang.Optimize) void {
         const dep = b.dependency("zmath", .{});
         module.addImport("zmath", dep.module("root"));
+    }
+
+    /// libktx, built from source in vendor/ktx.
+    pub fn ktx(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
+        const dep = b.dependency("ktx", .{ .target = target, .optimize = optimize });
+        module.addImport("ktx", dep.module("ktx"));
     }
 
     pub fn assimp(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) void {
