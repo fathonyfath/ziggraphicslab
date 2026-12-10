@@ -107,7 +107,7 @@ const experiments = [_]Module{
         .name = "how_to_vulkan",
         .main_file = "howtovulkan/main.zig",
         .api = .vulkan,
-        .dependencies = &.{"ktx"},
+        .dependencies = &.{ "assimp", "ktx" },
     },
 };
 

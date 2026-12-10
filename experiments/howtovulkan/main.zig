@@ -7,6 +7,8 @@ const Frame = @import("Frame.zig");
 const Swapchain = @import("Swapchain.zig");
 const Window = @import("Window.zig");
 const sdl_vulkan = @import("sdl_vulkan.zig");
+const Mesh = @import("Mesh.zig");
+const GpuMesh = @import("GpuMesh.zig");
 
 // Events past this stay queued for the next frame.
 const events_per_frame_max = 1024;
@@ -51,6 +53,18 @@ pub fn main(init: std.process.Init) !void {
 
     var swapchain = try Swapchain.create(init.gpa, &context, &window, .null);
     defer swapchain.destroy();
+
+    // The CPU copy is only needed until the upload is done.
+    const gpu_mesh = blk: {
+        var mesh_arena: std.heap.ArenaAllocator = .init(init.gpa);
+        defer mesh_arena.deinit();
+        const mesh = try Mesh.loadLeaky(
+            mesh_arena.allocator(),
+            "common/assets/suzanne/suzanne.obj",
+        );
+        break :blk try GpuMesh.create(&context, &mesh);
+    };
+    defer gpu_mesh.destroy();
 
     const device = context.device;
 
