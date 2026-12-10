@@ -55,6 +55,7 @@ pub fn init(
     errdefer self.device.destroyDevice(null);
 
     self.memory_allocator = try vma.createAllocator(&.{
+        .flags = .{ .buffer_device_address = true },
         .instance = self.instance.handle,
         .physical_device = self.physical_device,
         .device = self.device.handle,

@@ -9,6 +9,7 @@ const Window = @import("Window.zig");
 const sdl_vulkan = @import("sdl_vulkan.zig");
 const Mesh = @import("Mesh.zig");
 const GpuMesh = @import("GpuMesh.zig");
+const ShaderDataBuffer = @import("ShaderDataBuffer.zig");
 
 // Events past this stay queued for the next frame.
 const events_per_frame_max = 1024;
@@ -76,6 +77,16 @@ pub fn main(init: std.process.Init) !void {
     for (&frames) |*frame| {
         frame.* = try Frame.create(&context);
         frames_created += 1;
+    }
+
+    var shader_data_buffers: [frames_in_flight]ShaderDataBuffer = undefined;
+    var shader_data_buffers_created: usize = 0;
+    defer for (shader_data_buffers[0..shader_data_buffers_created]) |*buffer| {
+        buffer.destroy();
+    };
+    for (&shader_data_buffers) |*buffer| {
+        buffer.* = try ShaderDataBuffer.create(&context);
+        shader_data_buffers_created += 1;
     }
     // Runs before the cleanup above, so the GPU is done with everything.
     defer device.deviceWaitIdle() catch {};
