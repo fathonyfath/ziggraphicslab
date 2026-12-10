@@ -180,7 +180,7 @@ const dep_appliers = struct {
         const lib = assimp_dep.artifact("assimp");
 
         const translate = b.addTranslateC(.{
-            .root_source_file = b.path("common_opengl/assimp_entry.h"),
+            .root_source_file = b.path("common/assimp_entry.h"),
             .target = target,
             .optimize = optimize,
         });
