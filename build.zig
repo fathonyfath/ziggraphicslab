@@ -19,6 +19,10 @@ const Module = struct {
     dependencies: ?[]const []const u8 = null,
     /// Graphics API. Selects the API-specific modules the experiment can import.
     api: Api = .opengl,
+    /// GLSL files, relative to experiments/, compiled to SPIR-V. Each is
+    /// imported under its file name: `@embedFile("shader.vert")` gives the
+    /// SPIR-V.
+    shaders: []const []const u8 = &.{},
 };
 
 const experiments = [_]Module{
@@ -235,6 +239,25 @@ fn setupCommonOpengl(
     applyDep(b, module, "assimp", "common_opengl", target, optimize);
 }
 
+/// Compiles a GLSL file to SPIR-V for Vulkan 1.3 with glslang, built from
+/// source in vendor/glslang. glslang picks the stage from the file extension
+/// (.vert, .frag, ...). The depfile makes it rerun when an included file
+/// changes.
+fn compileShader(b: *std.Build, source: std.Build.LazyPath) std.Build.LazyPath {
+    // glslang runs on the build machine, once per shader.
+    const glslang = b.dependency("glslang", .{
+        .target = b.graph.host,
+        .optimize = .ReleaseFast,
+    });
+    const run = b.addRunArtifact(glslang.artifact("glslang"));
+    run.addArgs(&.{ "-V", "--quiet", "--target-env", "vulkan1.3", "-o" });
+    const spirv = run.addOutputFileArg("shader.spv");
+    run.addArg("--depfile");
+    _ = run.addDepFileOutputArg("shader.d");
+    run.addFileArg(source);
+    return spirv;
+}
+
 fn addExperiment(
     b: *std.Build,
     comptime m: Module,
@@ -257,6 +280,13 @@ fn addExperiment(
         inline for (deps) |d| {
             applyDep(b, module, d, m.name, target, optimize);
         }
+    }
+
+    inline for (m.shaders) |shader| {
+        const spirv = compileShader(b, b.path("experiments/" ++ shader));
+        module.addAnonymousImport(std.fs.path.basename(shader), .{
+            .root_source_file = spirv,
+        });
     }
 
     const executable = b.addExecutable(.{

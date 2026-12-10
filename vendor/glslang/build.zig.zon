@@ -1,0 +1,16 @@
+.{
+    .name = .glslang,
+    .version = "16.6.0",
+    .fingerprint = 0x274a3553ad3bcd0,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .glslang = .{
+            .url = "https://github.com/KhronosGroup/glslang/archive/refs/tags/16.6.0.tar.gz",
+            .hash = "N-V-__8AAMmpvgL92dJGQdndHv_3KUj32P-C6QWT83-1-lEM",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+    },
+}
