@@ -10,6 +10,8 @@ const sdl_vulkan = @import("sdl_vulkan.zig");
 const Mesh = @import("Mesh.zig");
 const GpuMesh = @import("GpuMesh.zig");
 const ShaderDataBuffer = @import("ShaderDataBuffer.zig");
+const KtxTexture = @import("KtxTexture.zig");
+const GpuTexture = @import("GpuTexture.zig");
 
 // Events past this stay queued for the next frame.
 const events_per_frame_max = 1024;
@@ -88,7 +90,25 @@ pub fn main(init: std.process.Init) !void {
         buffer.* = try ShaderDataBuffer.create(&context);
         shader_data_buffers_created += 1;
     }
-    // Runs before the cleanup above, so the GPU is done with everything.
+
+    const texture_paths = [_][:0]const u8{
+        "common/assets/suzanne/suzanne0.ktx",
+        "common/assets/suzanne/suzanne1.ktx",
+        "common/assets/suzanne/suzanne2.ktx",
+    };
+    var textures: [texture_paths.len]GpuTexture = undefined;
+    var textures_created: usize = 0;
+    defer for (textures[0..textures_created]) |*texture| {
+        texture.destroy();
+    };
+    for (&textures, texture_paths) |*texture, path| {
+        // The CPU copy is only needed until the upload is done.
+        const ktx_texture = try KtxTexture.load(path);
+        defer ktx_texture.deinit();
+        texture.* = try GpuTexture.create(&context, &ktx_texture);
+        textures_created += 1;
+    }
+
     defer device.deviceWaitIdle() catch {};
 
     // Done through https://howtovulkan.com/#present-image, clearing only.
@@ -139,8 +159,6 @@ pub fn main(init: std.process.Init) !void {
             .true,
             std.math.maxInt(u64),
         );
-        // Reset only after acquiring, so a skipped frame leaves the fence
-        // signaled and the next wait on it returns.
         const acquired = device.acquireNextImageKHR(
             swapchain.handle,
             std.math.maxInt(u64),

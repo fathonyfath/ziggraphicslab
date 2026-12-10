@@ -71,6 +71,7 @@ pub fn create(
             image,
             image_format,
             .{ .color = true },
+            1,
         );
         views_created += 1;
     }
